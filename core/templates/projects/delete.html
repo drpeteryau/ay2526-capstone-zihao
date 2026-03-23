@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ project.name }} • ARES{% endblock title %}
+
+{% block content %}
+<div class="mb-4">
+    <a class="text-decoration-none small" href="{% url 'project_detail' slug=project.slug %}">&larr; Back to project</a>
+    <h1 class="h3 text-danger mb-1">Delete project</h1>
+    <p class="text-muted mb-0">This action cannot be undone.</p>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">{{ project.name }}</h2>
+        <p class="text-muted">Owner: {{ project.owner.username }}</p>
+        <p>Deleting a project removes all uploaded scripts, supporting files, and run history.</p>
+        <form method="post" class="d-flex flex-column gap-3">
+            {% csrf_token %}
+            <div class="form-check">
+                {{ form.run_destroy }}
+                <label class="form-check-label" for="{{ form.run_destroy.id_for_label }}">
+                    {{ form.run_destroy.label }}
+                </label>
+                <div class="form-text">Checks for Terraform scripts and executes <code>terraform destroy</code> before deleting.</div>
+                {% if form.run_destroy.errors %}
+                    <div class="text-danger small mt-1">{{ form.run_destroy.errors.0 }}</div>
+                {% endif %}
+            </div>
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger mb-0">
+                    {{ form.non_field_errors.0 }}
+                </div>
+            {% endif %}
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger">Delete project</button>
+                <a class="btn btn-outline-secondary" href="{% url 'project_detail' slug=project.slug %}">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock content %}

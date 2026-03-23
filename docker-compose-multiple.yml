@@ -1,0 +1,469 @@
+services:
+  # ---------- SUBNET 1 (isolated stack) ----------
+  mariadb_s1:
+    image: mariadb:11.4
+    env_file: [.env]
+    ports:
+      - "33061:3306"
+    volumes:
+      - mariadb_data_s1:/var/lib/mysql
+    networks: [subnet1]
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq_s1:
+    image: rabbitmq:3.13-management
+    ports:
+      - "56721:5672"
+      - "156721:15672"
+    networks: [subnet1]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web_s1_1:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8001:8000"
+    volumes:
+      - .:/app
+    networks: [subnet1]
+    depends_on:
+      mariadb_s1:
+        condition: service_healthy
+      rabbitmq_s1:
+        condition: service_healthy
+
+  web_s1_2:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8002:8000"
+    volumes:
+      - .:/app
+    networks: [subnet1]
+    depends_on:
+      mariadb_s1:
+        condition: service_healthy
+      rabbitmq_s1:
+        condition: service_healthy
+
+  web_s1_3:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8003:8000"
+    volumes:
+      - .:/app
+    networks: [subnet1]
+    depends_on:
+      mariadb_s1:
+        condition: service_healthy
+      rabbitmq_s1:
+        condition: service_healthy
+
+  celery_s1_1:
+    build: .
+    command: sh -c "celery -A ares worker -l info"
+    env_file: [.env]
+    volumes:
+      - .:/app
+    networks: [subnet1]
+    depends_on:
+      mariadb_s1:
+        condition: service_healthy
+      rabbitmq_s1:
+        condition: service_healthy
+
+
+  # ---------- SUBNET 2 (isolated stack) ----------
+  mariadb_s2:
+    image: mariadb:11.4
+    env_file: [.env]
+    ports:
+      - "33062:3306"
+    volumes:
+      - mariadb_data_s2:/var/lib/mysql
+    networks: [subnet2]
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq_s2:
+    image: rabbitmq:3.13-management
+    ports:
+      - "56722:5672"
+      - "156722:15672"
+    networks: [subnet2]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web_s2_1:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8101:8000"
+    volumes:
+      - .:/app
+    networks: [subnet2]
+    depends_on:
+      mariadb_s2:
+        condition: service_healthy
+      rabbitmq_s2:
+        condition: service_healthy
+
+  web_s2_2:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8102:8000"
+    volumes:
+      - .:/app
+    networks: [subnet2]
+    depends_on:
+      mariadb_s2:
+        condition: service_healthy
+      rabbitmq_s2:
+        condition: service_healthy
+
+  web_s2_3:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8103:8000"
+    volumes:
+      - .:/app
+    networks: [subnet2]
+    depends_on:
+      mariadb_s2:
+        condition: service_healthy
+      rabbitmq_s2:
+        condition: service_healthy
+
+  celery_s2_1:
+    build: .
+    command: sh -c "celery -A ares worker -l info"
+    env_file: [.env]
+    volumes:
+      - .:/app
+    networks: [subnet2]
+    depends_on:
+      mariadb_s2:
+        condition: service_healthy
+      rabbitmq_s2:
+        condition: service_healthy
+
+
+  # ---------- SUBNET 3 (isolated stack) ----------
+  mariadb_s3:
+    image: mariadb:11.4
+    env_file: [.env]
+    ports:
+      - "33063:3306"
+    volumes:
+      - mariadb_data_s3:/var/lib/mysql
+    networks: [subnet3]
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq_s3:
+    image: rabbitmq:3.13-management
+    ports:
+      - "56723:5672"
+      - "156723:15672"
+    networks: [subnet3]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web_s3_1:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8201:8000"
+    volumes:
+      - .:/app
+    networks: [subnet3]
+    depends_on:
+      mariadb_s3:
+        condition: service_healthy
+      rabbitmq_s3:
+        condition: service_healthy
+
+  web_s3_2:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8202:8000"
+    volumes:
+      - .:/app
+    networks: [subnet3]
+    depends_on:
+      mariadb_s3:
+        condition: service_healthy
+      rabbitmq_s3:
+        condition: service_healthy
+
+  web_s3_3:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8203:8000"
+    volumes:
+      - .:/app
+    networks: [subnet3]
+    depends_on:
+      mariadb_s3:
+        condition: service_healthy
+      rabbitmq_s3:
+        condition: service_healthy
+
+  celery_s3_1:
+    build: .
+    command: sh -c "celery -A ares worker -l info"
+    env_file: [.env]
+    volumes:
+      - .:/app
+    networks: [subnet3]
+    depends_on:
+      mariadb_s3:
+        condition: service_healthy
+      rabbitmq_s3:
+        condition: service_healthy
+
+
+  # ---------- SUBNET 4 (isolated stack) ----------
+  mariadb_s4:
+    image: mariadb:11.4
+    env_file: [.env]
+    ports:
+      - "33064:3306"
+    volumes:
+      - mariadb_data_s4:/var/lib/mysql
+    networks: [subnet4]
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq_s4:
+    image: rabbitmq:3.13-management
+    ports:
+      - "56724:5672"
+      - "156724:15672"
+    networks: [subnet4]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web_s4_1:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8301:8000"
+    volumes:
+      - .:/app
+    networks: [subnet4]
+    depends_on:
+      mariadb_s4:
+        condition: service_healthy
+      rabbitmq_s4:
+        condition: service_healthy
+
+  web_s4_2:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8302:8000"
+    volumes:
+      - .:/app
+    networks: [subnet4]
+    depends_on:
+      mariadb_s4:
+        condition: service_healthy
+      rabbitmq_s4:
+        condition: service_healthy
+
+  web_s4_3:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8303:8000"
+    volumes:
+      - .:/app
+    networks: [subnet4]
+    depends_on:
+      mariadb_s4:
+        condition: service_healthy
+      rabbitmq_s4:
+        condition: service_healthy
+
+  celery_s4_1:
+    build: .
+    command: sh -c "celery -A ares worker -l info"
+    env_file: [.env]
+    volumes:
+      - .:/app
+    networks: [subnet4]
+    depends_on:
+      mariadb_s4:
+        condition: service_healthy
+      rabbitmq_s4:
+        condition: service_healthy
+
+
+  # ---------- SUBNET 5 (isolated stack) ----------
+  mariadb_s5:
+    image: mariadb:11.4
+    env_file: [.env]
+    ports:
+      - "33065:3306"
+    volumes:
+      - mariadb_data_s5:/var/lib/mysql
+    networks: [subnet5]
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq_s5:
+    image: rabbitmq:3.13-management
+    ports:
+      - "56725:5672"
+      - "156725:15672"
+    networks: [subnet5]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web_s5_1:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8401:8000"
+    volumes:
+      - .:/app
+    networks: [subnet5]
+    depends_on:
+      mariadb_s5:
+        condition: service_healthy
+      rabbitmq_s5:
+        condition: service_healthy
+
+  web_s5_2:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8402:8000"
+    volumes:
+      - .:/app
+    networks: [subnet5]
+    depends_on:
+      mariadb_s5:
+        condition: service_healthy
+      rabbitmq_s5:
+        condition: service_healthy
+
+  web_s5_3:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py ensure_superuser && python manage.py runserver 0.0.0.0:8000"
+    env_file: [.env]
+    ports:
+      - "8403:8000"
+    volumes:
+      - .:/app
+    networks: [subnet5]
+    depends_on:
+      mariadb_s5:
+        condition: service_healthy
+      rabbitmq_s5:
+        condition: service_healthy
+
+  celery_s5_1:
+    build: .
+    command: sh -c "celery -A ares worker -l info"
+    env_file: [.env]
+    volumes:
+      - .:/app
+    networks: [subnet5]
+    depends_on:
+      mariadb_s5:
+        condition: service_healthy
+      rabbitmq_s5:
+        condition: service_healthy
+
+
+volumes:
+  mariadb_data_s1:
+  mariadb_data_s2:
+  mariadb_data_s3:
+  mariadb_data_s4:
+  mariadb_data_s5:
+
+networks:
+  subnet1:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
+  subnet2:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.22.0.0/24
+  subnet3:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.23.0.0/24
+  subnet4:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.24.0.0/24
+  subnet5:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/24

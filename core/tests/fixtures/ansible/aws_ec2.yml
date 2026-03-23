@@ -1,0 +1,23 @@
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - ap-southeast-1
+
+filters:
+  tag:Project: "first_test"
+  instance-state-name: "running"
+
+keyed_groups:
+  - key: tags.Project
+    prefix: "Project"
+  - key: tags.Role
+    prefix: "Role"
+  - key: tags.Name
+    prefix: "Name"
+
+hostnames:
+  - tag:Name
+  - ip-address
+
+compose:
+  ansible_host: public_ip_address

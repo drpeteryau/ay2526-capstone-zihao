@@ -1,0 +1,107 @@
+---
+- name: Shared script - Prepare generic Docker-capable host
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  vars:
+    # Generic lab root base; individual labs can create subfolders under this.
+    labs_root_dir: /srv/labs
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+  tasks:
+    #################################################################
+    # Base utilities
+    #################################################################
+    - name: Install base utilities
+      ansible.builtin.apt:
+        name:
+          - python3
+          - python3-pip
+          - git
+          - htop
+          - curl
+          - ca-certificates
+          - gnupg
+          - lsb-release
+        state: present
+
+    #################################################################
+    # Docker installation (Ubuntu via official Docker repo)
+    #################################################################
+    - name: Ensure Docker apt repo GPG directory exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Add Docker GPG key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+
+    - name: Add Docker APT repository
+      ansible.builtin.apt_repository:
+        repo: >
+          deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc]
+          https://download.docker.com/linux/ubuntu
+          {{ ansible_lsb.codename }} stable
+        state: present
+        filename: docker
+
+    - name: Update apt cache after adding Docker repo
+      ansible.builtin.apt:
+        update_cache: yes
+
+    - name: Install Docker Engine and components
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+
+    - name: Ensure Docker service is enabled and running
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: yes
+
+    #################################################################
+    # Docker group membership
+    #################################################################
+    - name: Ensure ubuntu user is in docker group
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: yes
+
+    #################################################################
+    # Generic labs root directory
+    #################################################################
+    - name: Create generic labs root directory
+      ansible.builtin.file:
+        path: "{{ labs_root_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Drop README for labs root
+      ansible.builtin.copy:
+        dest: "{{ labs_root_dir }}/README.txt"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          This directory is managed by a shared ARES script from the central marketplace.
+          Individual lab scenarios create their own subdirectories.
+          Each lab is responsible for its own internal structure and templates.

@@ -1,0 +1,683 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} • Project • ARES{% endblock title %}
+{% load ansi %}
+
+{% block extra_css %}
+<style>
+    .page-hero {
+        background: linear-gradient(120deg, #0d6efd 0%, #7b9dff 55%, #b5c7ff 100%);
+        border-radius: 1.25rem;
+        padding: 1.75rem;
+        box-shadow: 0 25px 60px rgba(13, 110, 253, 0.25);
+    }
+
+    .card-contrast {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        border-radius: 1rem;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+    }
+
+    .page-hero,
+    .page-hero h1,
+    .page-hero p,
+    .page-hero .text-white-50 {
+        color: #f8fbff !important;
+        text-shadow: 0 2px 6px rgba(7, 17, 43, 0.35);
+    }
+
+    .list-group-modern .list-group-item {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        border-radius: 0.85rem;
+        margin-bottom: 0.75rem;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    }
+
+    .badge-soft {
+        padding: 0.35rem 0.55rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    .table-card-padding {
+        padding: 0 1.25rem 1.25rem;
+    }
+
+    .code-block {
+        background: #0b1020;
+        color: #e5e7ef;
+        border-radius: 0.75rem;
+    }
+
+    .quick-nav {
+        background: #f8fafc;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 0.85rem;
+        padding: 0.75rem 1rem;
+    }
+
+    .quick-nav-link {
+        color: #0d6efd;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .quick-nav-link:hover {
+        color: #0a58ca;
+        text-decoration: underline;
+    }
+
+    .quick-nav-label {
+        letter-spacing: 0.08em;
+    }
+
+    .back-to-top {
+        position: fixed;
+        right: 1.25rem;
+        bottom: 1.25rem;
+        z-index: 1050;
+        display: none;
+        border-radius: 999px;
+        box-shadow: 0 16px 30px rgba(15, 23, 42, 0.18);
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<section class="d-flex flex-column gap-4" id="project-top">
+    <div class="page-hero text-white d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+        <div class="w-100">
+            <a class="text-decoration-none small text-white fw-semibold" href="{% url 'project_list' %}">&larr; Back to projects</a>
+            <h1 class="display-6 mb-1">{{ project.name }}</h1>
+            <p class="mb-2 text-white-50">{{ project.description|default:"No description provided." }}</p>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="badge-soft bg-white text-primary">Terraform: {{ terraform_scripts|length }}</span>
+                <span class="badge-soft bg-white text-primary">Ansible: {{ ansible_scripts|length }}</span>
+                <span class="badge-soft bg-white text-primary">Files: {{ supporting_file_count }}</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="text-white-50 small">Latest status:</span>
+                {% if latest_run %}
+                    <span class="badge-soft bg-white border {% if latest_run.status == latest_run.Status.SUCCEEDED %}text-success border-success-subtle{% elif latest_run.status == latest_run.Status.RUNNING %}text-primary border-primary-subtle{% elif latest_run.status == latest_run.Status.FAILED %}text-danger border-danger-subtle{% elif latest_run.status == latest_run.Status.CANCELED %}text-warning border-warning-subtle{% else %}text-secondary border-secondary-subtle{% endif %}">
+                        {{ latest_run.get_status_display }}
+                    </span>
+                    <span class="badge-soft bg-white text-primary">Run {{ latest_run.pk }}</span>
+                    {% if latest_run.started_at %}
+                        <span class="badge-soft bg-white text-primary">Started {{ latest_run.started_at }}</span>
+                    {% endif %}
+                {% else %}
+                    <span class="badge-soft bg-white text-primary">No runs yet</span>
+                {% endif %}
+            </div>
+            {% if not can_manage and not can_run %}
+                <div class="alert alert-warning border-0 bg-white bg-opacity-10 text-white mt-3 mb-0 py-2 px-3">
+                    You have read-only access to this project.
+                </div>
+            {% endif %}
+        </div>
+        <div class="card-contrast bg-white text-dark p-3 w-100 w-lg-50">
+            {% if can_manage or can_run %}
+                <form method="post" action="{% url 'project_run' slug=project.slug %}" class="d-flex flex-column gap-2">
+                    {% csrf_token %}
+                    <label class="form-label small mb-1" for="pipelineModeSelect">Pipeline stage</label>
+                    <select class="form-select form-select-sm mb-1" id="pipelineModeSelect" name="pipeline_mode">
+                        {% for value, label in pipeline_mode_choices %}
+                            <option value="{{ value }}" {% if value == default_pipeline_mode %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-success w-100" {% if run_disabled %}disabled{% endif %}>
+                        {% if has_active_run %}Running…{% else %}Run Pipeline{% endif %}
+                    </button>
+                </form>
+                {% if can_manage %}
+                    <form method="post" action="{% url 'project_destroy' slug=project.slug %}" class="mt-2">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger w-100" {% if destroy_disabled %}disabled{% endif %}>
+                            Run Terraform Destroy
+                        </button>
+                    </form>
+                {% endif %}
+                {% if has_active_run %}
+                    <form method="post" action="{% url 'project_cancel' slug=project.slug %}" class="mt-2">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-warning w-100">
+                            Cancel Running Task
+                        </button>
+                    </form>
+                {% endif %}
+                {% if can_manage %}
+                    <div class="d-flex gap-2 mt-2">
+                        <a class="btn btn-outline-secondary w-100" href="{% url 'project_settings' slug=project.slug %}">Settings</a>
+                        <a class="btn btn-outline-danger w-100" href="{% url 'project_delete' slug=project.slug %}">Delete</a>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="text-muted small">Owner: {{ project.owner.username }}</div>
+                <p class="mb-0 text-dark">You can view runs and outputs.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <nav class="quick-nav d-flex flex-wrap align-items-center gap-2 gap-md-3" aria-label="Quick access">
+        <span class="text-muted small text-uppercase fw-semibold quick-nav-label">Quick access</span>
+        <div class="d-flex d-md-none w-100">
+            <select class="form-select form-select-sm" aria-label="Jump to section" onchange="if (this.value) { window.location.hash = this.value; }">
+                <option value="">Jump to…</option>
+                <option value="#terraform-scripts">Terraform scripts</option>
+                <option value="#ansible-scripts">Ansible scripts</option>
+                <option value="#supporting-files">Supporting files</option>
+                <option value="#pipeline-logs">Pipeline logs</option>
+            </select>
+        </div>
+        <div class="d-none d-md-flex flex-wrap gap-3">
+            <a class="quick-nav-link" href="#terraform-scripts">Terraform scripts</a>
+            <a class="quick-nav-link" href="#ansible-scripts">Ansible scripts</a>
+            <a class="quick-nav-link" href="#supporting-files">Supporting files</a>
+            <a class="quick-nav-link" href="#pipeline-logs">Pipeline logs</a>
+        </div>
+    </nav>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card-contrast bg-white p-4 h-100" id="terraform-scripts">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h2 class="h5 mb-0">Terraform scripts</h2>
+                        <p class="text-muted small mb-0">Run before Ansible to prepare infrastructure.</p>
+                    </div>
+                    <span class="badge-soft bg-primary-subtle text-primary">{{ terraform_scripts|length }} scripts</span>
+                </div>
+                {% if terraform_scripts %}
+                    <div class="list-group list-group-modern mb-4">
+                        {% for ps in terraform_scripts %}
+                            <div class="list-group-item d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center">
+                                <div>
+                                    <div class="fw-semibold">
+                                        <a class="link-primary text-decoration-none" href="{% url 'project_script_download' slug=project.slug pk=ps.pk %}">{{ ps.display_name }}</a>
+                                    </div>
+                                    <div class="text-muted small">
+                                        {{ ps.description|default:"No description" }} • {{ ps.get_source_display }}
+                                    </div>
+                                </div>
+                                {% if can_manage %}
+                                    <form method="post" action="{% url 'project_script_delete' slug=project.slug pk=ps.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="alert alert-light border mb-4">No Terraform scripts yet.</div>
+                {% endif %}
+
+                {% if can_manage %}
+                    <div class="accordion" id="tfActions">
+                        <div class="accordion-item">
+                            <h3 class="accordion-header" id="tfUploadHeading">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#tfUpload" aria-expanded="true" aria-controls="tfUpload">
+                                    Upload new Terraform script(s)
+                                </button>
+                            </h3>
+                            <div id="tfUpload" class="accordion-collapse collapse show" aria-labelledby="tfUploadHeading" data-bs-parent="#tfActions">
+                                <div class="accordion-body">
+                                    <form method="post" enctype="multipart/form-data" class="row g-2">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="upload">
+                                        <input type="hidden" name="script_type" value="{{ constants.TERRAFORM }}">
+                                        <div class="col-12">
+                                            <label class="form-label">Script file(s)</label>
+                                            {{ terraform_upload_form.files }}
+                                            {% if terraform_upload_form.files.errors %}
+                                                <div class="text-danger small mt-1">{{ terraform_upload_form.files.errors.0 }}</div>
+                                            {% endif %}
+                                            <div class="form-text">Allowed: .tf, .tfvars. You can select multiple.</div>
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label">Description</label>
+                                            {{ terraform_upload_form.description }}
+                                            {% if terraform_upload_form.description.errors %}
+                                                <div class="text-danger small mt-1">{{ terraform_upload_form.description.errors.0 }}</div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-12 d-grid">
+                                            <button type="submit" class="btn btn-outline-secondary">Upload &amp; add</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h3 class="accordion-header" id="tfExistingHeading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#tfExisting" aria-expanded="false" aria-controls="tfExisting">
+                                    Add from script library
+                                </button>
+                            </h3>
+                            <div id="tfExisting" class="accordion-collapse collapse" aria-labelledby="tfExistingHeading" data-bs-parent="#tfActions">
+                                <div class="accordion-body">
+                                    <form method="post" class="row g-2 align-items-end">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="add-existing">
+                                        <input type="hidden" name="script_type" value="{{ constants.TERRAFORM }}">
+                                        <div class="col-12">
+                                            <label class="form-label small text-uppercase fw-semibold">Available scripts</label>
+                                            {{ terraform_select_form.script }}
+                                            {% if terraform_select_form.script.errors %}
+                                                <div class="text-danger small mt-1">{{ terraform_select_form.script.errors.0 }}</div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-12 d-grid">
+                                            <button type="submit" class="btn btn-outline-primary">Add to pipeline</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="alert alert-light border">
+                        Only the project owner or an administrator can modify Terraform scripts.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card-contrast bg-white p-4 h-100" id="ansible-scripts">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h2 class="h5 mb-0">Ansible scripts</h2>
+                        <p class="text-muted small mb-0">Executed after Terraform completes.</p>
+                    </div>
+                    <span class="badge-soft bg-primary-subtle text-primary">{{ ansible_scripts|length }} scripts</span>
+                </div>
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h3 class="h6 mb-0">Playbook</h3>
+                        {% if playbook_script %}
+                            <span class="badge text-bg-success">Selected</span>
+                        {% endif %}
+                    </div>
+                    {% if playbook_script %}
+                        <div class="alert alert-secondary d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+                            <div>
+                                <div class="fw-semibold">{{ playbook_script.display_name }}</div>
+                                <div class="text-muted small">{{ playbook_script.description|default:"No description" }}</div>
+                            </div>
+                            {% if can_manage %}
+                                <form method="post" action="{% url 'project_detail' slug=project.slug %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="clear-playbook">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm mt-2 mt-md-0">Remove playbook</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <div class="alert alert-warning">
+                            No playbook selected. Choose one of the Ansible scripts below to run.
+                        </div>
+                    {% endif %}
+                </div>
+                {% if ansible_scripts %}
+                    <div class="list-group list-group-modern mb-4">
+                        {% for ps in ansible_scripts %}
+                            <div class="list-group-item d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center">
+                                <div>
+                                    <div class="fw-semibold">
+                                        <a class="link-primary text-decoration-none" href="{% url 'project_script_download' slug=project.slug pk=ps.pk %}">{{ ps.display_name }}</a>
+                                    </div>
+                                    <div class="text-muted small">
+                                        {{ ps.description|default:"No description" }} • {{ ps.get_source_display }}
+                                    </div>
+                                </div>
+                                {% if can_manage %}
+                                    <div class="d-flex flex-column flex-sm-row gap-2">
+                                        <form method="post" action="{% url 'project_detail' slug=project.slug %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="set-playbook">
+                                            <input type="hidden" name="playbook_script" value="{{ ps.id }}">
+                                            <button type="submit" class="btn btn-outline-success btn-sm">Set as playbook</button>
+                                        </form>
+                                        <form method="post" action="{% url 'project_script_delete' slug=project.slug pk=ps.pk %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                        </form>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="alert alert-light border mb-4">No Ansible scripts yet.</div>
+                {% endif %}
+
+                {% if can_manage %}
+                    <div class="accordion" id="ansActions">
+                        <div class="accordion-item">
+                            <h3 class="accordion-header" id="ansUploadHeading">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#ansUpload" aria-expanded="true" aria-controls="ansUpload">
+                                    Upload new Ansible script(s)
+                                </button>
+                            </h3>
+                            <div id="ansUpload" class="accordion-collapse collapse show" aria-labelledby="ansUploadHeading" data-bs-parent="#ansActions">
+                                <div class="accordion-body">
+                                    <form method="post" enctype="multipart/form-data" class="row g-2">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="upload">
+                                        <input type="hidden" name="script_type" value="{{ constants.ANSIBLE }}">
+                                        <div class="col-12">
+                                            <label class="form-label">Script file(s)</label>
+                                            {{ ansible_upload_form.files }}
+                                            {% if ansible_upload_form.files.errors %}
+                                                <div class="text-danger small mt-1">{{ ansible_upload_form.files.errors.0 }}</div>
+                                            {% endif %}
+                                            <div class="form-text">Allowed: .yml, .yaml, .ini, .cfg. You can select multiple.</div>
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label">Description</label>
+                                            {{ ansible_upload_form.description }}
+                                            {% if ansible_upload_form.description.errors %}
+                                                <div class="text-danger small mt-1">{{ ansible_upload_form.description.errors.0 }}</div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-12 d-grid">
+                                            <button type="submit" class="btn btn-outline-secondary">Upload &amp; add</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h3 class="accordion-header" id="ansExistingHeading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ansExisting" aria-expanded="false" aria-controls="ansExisting">
+                                    Add from script library
+                                </button>
+                            </h3>
+                            <div id="ansExisting" class="accordion-collapse collapse" aria-labelledby="ansExistingHeading" data-bs-parent="#ansActions">
+                                <div class="accordion-body">
+                                    <form method="post" class="row g-2 align-items-end">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="add-existing">
+                                        <input type="hidden" name="script_type" value="{{ constants.ANSIBLE }}">
+                                        <div class="col-12">
+                                            <label class="form-label small text-uppercase fw-semibold">Available scripts</label>
+                                            {{ ansible_select_form.script }}
+                                            {% if ansible_select_form.script.errors %}
+                                                <div class="text-danger small mt-1">{{ ansible_select_form.script.errors.0 }}</div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-12 d-grid">
+                                            <button type="submit" class="btn btn-outline-primary">Add to pipeline</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="alert alert-light border">
+                        Only the project owner or an administrator can modify Ansible scripts.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card-contrast bg-white p-4" id="supporting-files">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="h5 mb-0">Supporting files</h2>
+                    <span class="badge-soft bg-primary-subtle text-primary">{{ supporting_file_count }} files</span>
+                </div>
+                <p class="text-muted small mb-0">Upload configuration files, inventories, or any other artefacts the pipeline needs.</p>
+            </div>
+        </div>
+        {% if project_files %}
+            <div class="list-group list-group-modern mb-4">
+                {% for f in project_files %}
+                    <div class="list-group-item d-flex flex-column flex-lg-row gap-3 justify-content-between align-items-lg-center">
+                        <div>
+                            <div class="fw-semibold">{{ f.original_name }}</div>
+                            <div class="text-muted small">{{ f.description|default:"No description" }} • Uploaded {{ f.uploaded_at|date:"M d, Y H:i" }}</div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a class="btn btn-outline-secondary btn-sm" href="{{ f.file.url }}" download>Download</a>
+                            {% if can_manage %}
+                                <form method="post" action="{% url 'project_file_delete' slug=project.slug pk=f.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% elif not project_artifacts %}
+            <div class="alert alert-light border mb-4">No supporting files or artifacts yet.</div>
+        {% endif %}
+
+        {% if project_artifacts %}
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="fw-semibold">Generated artifacts</div>
+                <span class="badge-soft bg-secondary-subtle text-secondary">{{ project_artifacts|length }} items</span>
+            </div>
+            <div class="list-group list-group-modern mb-4">
+                {% for artifact in project_artifacts %}
+                    <div class="list-group-item d-flex flex-column flex-lg-row gap-3 justify-content-between align-items-lg-center">
+                        <div>
+                            <div class="fw-semibold">{{ artifact.name }}</div>
+                            <div class="text-muted small">
+                                {{ artifact.rel_path }} • Updated {{ artifact.modified|date:"M d, Y H:i" }} • {{ artifact.size|filesizeformat }}
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a class="btn btn-outline-secondary btn-sm" href="{{ artifact.url }}" download>Download</a>
+                            {% if can_manage %}
+                                <form method="post" action="{% url 'project_artifact_delete' slug=project.slug rel_path=artifact.rel_path %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% elif project_files %}
+            <div class="alert alert-light border mb-4">No generated artifacts found yet.</div>
+        {% endif %}
+
+        {% if can_manage %}
+            <div class="border-top pt-3">
+                <h3 class="h6 mb-3">Upload supporting file(s)</h3>
+                <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="upload-file">
+                    <div class="col-12 col-lg-5">
+                        <label class="form-label">Files</label>
+                        {{ file_upload_form.files }}
+                        {% if file_upload_form.files.errors %}
+                            <div class="text-danger small mt-1">{{ file_upload_form.files.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-12 col-lg-5">
+                        <label class="form-label">Description</label>
+                        {{ file_upload_form.description }}
+                        {% if file_upload_form.description.errors %}
+                            <div class="text-danger small mt-1">{{ file_upload_form.description.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-12 col-lg-2 d-grid">
+                        <button type="submit" class="btn btn-outline-primary">Upload</button>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-text">You can select multiple files at once.</div>
+                    </div>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="card-contrast bg-white p-4" id="pipeline-logs">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <h2 class="h5 mb-0">Pipeline logs</h2>
+            <ul class="nav nav-pills" id="runLogTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="latest-run-tab" data-bs-toggle="tab" data-bs-target="#latest-run-pane" type="button" role="tab" aria-controls="latest-run-pane" aria-selected="true">
+                        Latest run
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="history-tab" data-bs-toggle="tab" data-bs-target="#history-pane" type="button" role="tab" aria-controls="history-pane" aria-selected="false">
+                        Run history
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="tab-content pt-3" id="runLogTabsContent">
+            <div class="tab-pane fade show active" id="latest-run-pane" role="tabpanel" aria-labelledby="latest-run-tab">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    {% if latest_run %}
+                        <span class="badge {% if latest_run.status == latest_run.Status.SUCCEEDED %}text-bg-success{% elif latest_run.status == latest_run.Status.RUNNING %}text-bg-primary{% elif latest_run.status == latest_run.Status.FAILED %}text-bg-danger{% elif latest_run.status == latest_run.Status.CANCELED %}text-bg-warning{% else %}text-bg-secondary{% endif %}">
+                            {{ latest_run.get_status_display }}
+                        </span>
+                    {% else %}
+                        <span class="text-muted small">No runs yet</span>
+                    {% endif %}
+                </div>
+                {% if latest_run %}
+                    <p class="mb-2 text-muted">
+                        Started: {{ latest_run.started_at|default:"—" }} |
+                        Finished: {{ latest_run.finished_at|default:"—" }}
+                    </p>
+                    {% if latest_steps %}
+                        <div class="table-responsive table-card-padding">
+                            <table class="table table-sm align-middle">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Order</th>
+                                        <th scope="col">Script</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Output</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for step in latest_steps %}
+                                        <tr>
+                                            <td>{{ step.order }}</td>
+                                            <td>{{ step.project_script.display_name }}</td>
+                                            <td>
+                                                <span class="badge {% if step.status == step.Status.SUCCEEDED %}text-bg-success{% elif step.status == step.Status.RUNNING %}text-bg-primary{% elif step.status == step.Status.FAILED %}text-bg-danger{% elif step.status == step.Status.CANCELED %}text-bg-warning{% else %}text-bg-secondary{% endif %}">
+                                                    {{ step.get_status_display }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <details>
+                                                    <summary>View log</summary>
+                                                    <pre class="small code-block p-2 mt-2">{{ step.output|default:"No output captured."|ansi_to_html }}</pre>
+                                                </details>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-muted mb-0">No steps recorded yet.</p>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted mb-0">Run the pipeline to see detailed status updates.</p>
+                {% endif %}
+            </div>
+            <div class="tab-pane fade" id="history-pane" role="tabpanel" aria-labelledby="history-tab">
+                {% if run_history %}
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <p class="mb-0 text-muted">Showing {{ run_history|length }} run{{ run_history|length|pluralize }}.</p>
+                    </div>
+                    <div class="d-flex flex-column gap-3">
+                        {% for history_run in run_history %}
+                            <div class="card-contrast p-3">
+                                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold">Run #{{ history_run.pk }} • {{ history_run.get_run_type_display }}</div>
+                                        <div class="text-muted small">
+                                            Started: {{ history_run.started_at|default:"—" }} |
+                                            Finished: {{ history_run.finished_at|default:"—" }}
+                                            {% if history_run.requested_by %}
+                                                | Requested by {{ history_run.requested_by.username }}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <span class="badge {% if history_run.status == history_run.Status.SUCCEEDED %}text-bg-success{% elif history_run.status == history_run.Status.RUNNING %}text-bg-primary{% elif history_run.status == history_run.Status.FAILED %}text-bg-danger{% elif history_run.status == history_run.Status.CANCELED %}text-bg-warning{% else %}text-bg-secondary{% endif %}">
+                                        {{ history_run.get_status_display }}
+                                    </span>
+                                </div>
+                                {% if history_run.message %}
+                                    <p class="small text-muted mt-2 mb-0">{{ history_run.message }}</p>
+                                {% endif %}
+                                {% if history_run.steps.all %}
+                                    <div class="table-responsive mt-3 table-card-padding">
+                                        <table class="table table-sm align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Order</th>
+                                                    <th scope="col">Script</th>
+                                                    <th scope="col">Status</th>
+                                                    <th scope="col">Output</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for step in history_run.steps.all %}
+                                                    <tr>
+                                                        <td>{{ step.order }}</td>
+                                                        <td>{{ step.project_script.display_name }}</td>
+                                                        <td>
+                                                            <span class="badge {% if step.status == step.Status.SUCCEEDED %}text-bg-success{% elif step.status == step.Status.RUNNING %}text-bg-primary{% elif step.status == step.Status.FAILED %}text-bg-danger{% elif step.status == step.Status.CANCELED %}text-bg-warning{% else %}text-bg-secondary{% endif %}">
+                                                                {{ step.get_status_display }}
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            <p class="small text-muted mb-2">
+                                                                {{ step.output|default:"No output captured."|truncatechars:160 }}
+                                                            </p>
+                                                            <details>
+                                                                <summary>View full log</summary>
+                                                                <pre class="small code-block p-2 mt-2">{{ step.output|default:"No output captured."|ansi_to_html }}</pre>
+                                                            </details>
+                                                        </td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {% else %}
+                                    <p class="text-muted small mt-2 mb-0">No steps recorded for this run.</p>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">No runs recorded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<a class="btn btn-primary back-to-top" href="#project-top" id="backToTop">
+    <i class="bi bi-arrow-up"></i>
+    <span class="visually-hidden">Back to top</span>
+</a>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+    const backToTop = document.getElementById("backToTop");
+    const toggleBackToTop = () => {
+        backToTop.style.display = window.scrollY > 400 ? "inline-flex" : "none";
+    };
+    window.addEventListener("scroll", toggleBackToTop);
+    toggleBackToTop();
+</script>
+{% endblock extra_js %}

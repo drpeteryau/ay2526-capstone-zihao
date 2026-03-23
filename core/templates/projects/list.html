@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Projects • ARES{% endblock title %}
+
+{% block extra_css %}
+<style>
+    .page-hero {
+        background: linear-gradient(120deg, #0d6efd 0%, #7b9dff 55%, #b5c7ff 100%);
+        border-radius: 1.25rem;
+        padding: 1.75rem;
+        box-shadow: 0 25px 60px rgba(13, 110, 253, 0.25);
+    }
+
+    .page-hero,
+    .page-hero h1,
+    .page-hero p,
+    .page-hero .text-white-50 {
+        color: #f8fbff !important;
+        text-shadow: 0 2px 6px rgba(7, 17, 43, 0.35);
+    }
+
+    .card-contrast {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        border-radius: 1rem;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+    }
+
+    .card-contrast .form-control {
+        background: #f9fbff;
+        border-color: #dde3f0;
+    }
+
+    .badge-soft {
+        padding: 0.35rem 0.55rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    .empty-state {
+        border: 1px dashed rgba(0, 0, 0, 0.15);
+        border-radius: 1rem;
+        padding: 2.25rem 1rem;
+        background: rgba(255, 255, 255, 0.7);
+    }
+
+    .list-group-modern .list-group-item {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        border-radius: 0.85rem;
+        margin-bottom: 0.75rem;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<section class="d-flex flex-column gap-4">
+    <div class="page-hero text-white d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+        <div>
+            <div class="d-flex align-items-center gap-2 text-white-50 small fw-semibold text-uppercase mb-2">
+                <i class="bi bi-kanban"></i>
+                Project Pipelines
+            </div>
+            <h1 class="display-6 mb-1">Projects</h1>
+            <p class="mb-0 text-white-50">Create pipelines, sequence your scripts, and keep deployments organized.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3">
+            <span class="badge-soft bg-white text-primary d-inline-flex align-items-center gap-2 px-3 py-2">
+                <i class="bi bi-collection"></i>
+                <span>{{ projects|length }} accessible</span>
+            </span>
+            {% if owned_project_ids %}
+                <span class="badge-soft bg-white text-primary d-inline-flex align-items-center gap-2 px-3 py-2">
+                    <i class="bi bi-shield-check"></i>
+                    <span>{{ owned_project_ids|length }} owned</span>
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card-contrast bg-white p-4 h-100">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-3 p-2">
+                        <i class="bi bi-plus-lg"></i>
+                    </span>
+                    <h2 class="h5 mb-0">Create a new project</h2>
+                </div>
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.name.id_for_label }}">Name</label>
+                        {{ form.name }}
+                        {% if form.name.errors %}
+                            <div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary d-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-rocket-takeoff"></i>
+                            Create Project
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card-contrast bg-white p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <div class="fw-semibold">Accessible projects</div>
+                        <div class="text-muted small">Projects you own or that are shared with you.</div>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary">{{ projects|length }} total</span>
+                </div>
+                {% if projects %}
+                    <div class="list-group list-group-modern">
+                        {% for project in projects %}
+                            <div class="list-group-item d-flex flex-column gap-2">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                    <div>
+                                        <a class="fw-semibold text-decoration-none" href="{% url 'project_detail' slug=project.slug %}">{{ project.name }}</a>
+                                        <div class="text-muted small">Owner: {{ project.owner.username }}</div>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        {% if project.id in owned_project_ids %}
+                                            <span class="badge-soft bg-primary-subtle text-primary">Owner</span>
+                                        {% elif project.id in shared_project_ids %}
+                                            <span class="badge-soft bg-info-subtle text-info">Shared with you</span>
+                                        {% elif project.allow_all_viewers %}
+                                            <span class="badge-soft bg-secondary-subtle text-secondary">All users</span>
+                                        {% endif %}
+                                        <span class="badge-soft bg-light text-dark">{{ project.project_scripts.count }} scripts</span>
+                                    </div>
+                                </div>
+                                <div class="text-muted">{{ project.description|default:"No description yet." }}</div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a class="btn btn-outline-primary btn-sm" href="{% url 'project_detail' slug=project.slug %}">
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                        Open
+                                    </a>
+                                    {% if project.owner_id == request.user.id or request.user.is_staff %}
+                                        <a class="btn btn-outline-secondary btn-sm" href="{% url 'project_settings' slug=project.slug %}">
+                                            <i class="bi bi-gear"></i>
+                                            Settings
+                                        </a>
+                                        <a class="btn btn-outline-danger btn-sm" href="{% url 'project_delete' slug=project.slug %}">
+                                            <i class="bi bi-trash"></i>
+                                            Delete
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state text-center">
+                        <div class="fw-semibold mb-1">No projects yet</div>
+                        <div class="text-muted mb-3">Create your first project to start sequencing scripts.</div>
+                        <a class="btn btn-primary d-inline-flex align-items-center gap-2" href="#{{ form.name.id_for_label }}">
+                            <i class="bi bi-rocket-takeoff"></i>
+                            Create a project
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock content %}

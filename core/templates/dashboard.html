@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | ARES{% endblock title %}
+
+{% block extra_css %}
+<style>
+    .page-hero {
+        background: linear-gradient(120deg, #0d6efd 0%, #7b9dff 55%, #b5c7ff 100%);
+        border-radius: 1.25rem;
+        padding: 1.75rem;
+        box-shadow: 0 25px 60px rgba(13, 110, 253, 0.25);
+    }
+
+    .page-hero,
+    .page-hero h1,
+    .page-hero p,
+    .page-hero .text-white-50 {
+        color: #f8fbff !important;
+        text-shadow: 0 2px 6px rgba(7, 17, 43, 0.35);
+    }
+
+    .card-contrast {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        border-radius: 1rem;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+    }
+
+    .metric-card {
+        border-radius: 0.85rem;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        background: #f9fbff;
+    }
+
+    .badge-soft {
+        padding: 0.35rem 0.55rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<section class="d-flex flex-column gap-4">
+    <div class="page-hero text-white d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+        <div>
+            <div class="d-flex align-items-center gap-2 text-white-50 small fw-semibold text-uppercase mb-2">
+                <i class="bi bi-speedometer2"></i>
+                Mission Dashboard
+            </div>
+            <h1 class="display-6 mb-1">Welcome, {{ request.user.first_name|default:request.user.username }}!</h1>
+            <p class="mb-3 text-white-50">Track pipelines, jump into work, and keep tabs on recent activity.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'project_list' %}" class="btn btn-light text-primary d-flex align-items-center gap-2">
+                    <i class="bi bi-kanban"></i>
+                    Open projects
+                </a>
+                <a href="{% url 'script_list' %}" class="btn btn-outline-light d-flex align-items-center gap-2">
+                    <i class="bi bi-upload"></i>
+                    Upload scripts
+                </a>
+            </div>
+        </div>
+                <div class="card-contrast bg-white text-dark p-3 w-100 w-lg-50">
+                    <div class="fw-semibold mb-2">Today’s summary</div>
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <div class="metric-card p-2 text-center">
+                                <div class="text-muted small">Runs</div>
+                                <div class="fw-bold fs-5">{{ metrics.runs_last_24h }}</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="metric-card p-2 text-center">
+                                <div class="text-muted small">Projects</div>
+                                <div class="fw-bold fs-5">{{ metrics.projects_accessible }}</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="metric-card p-2 text-center">
+                                <div class="text-muted small">Failures (24h)</div>
+                                <div class="fw-bold fs-5 {% if metrics.runs_failed_24h %}text-danger{% else %}text-success{% endif %}">
+                                    {{ metrics.runs_failed_24h }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card-contrast bg-white p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h2 class="h5 mb-0" id="recent-activity">Recent activity</h2>
+                        <div class="text-muted small">Latest runs, updates, and changes.</div>
+                    </div>
+                    <span class="badge-soft bg-primary-subtle text-primary">Live</span>
+                </div>
+                {% if recent_runs %}
+                    <ul class="list-unstyled mb-0 d-flex flex-column gap-3">
+                        {% for run in recent_runs %}
+                            <li class="d-flex gap-3 justify-content-between align-items-start flex-wrap">
+                                <div class="d-flex gap-3">
+                                    <span class="badge {% if run.status == run.Status.SUCCEEDED %}bg-success{% elif run.status == run.Status.RUNNING %}bg-primary{% elif run.status == run.Status.FAILED %}bg-danger{% else %}bg-secondary{% endif %}">
+                                        {{ run.get_status_display }}
+                                    </span>
+                                    <div>
+                                        <div class="fw-semibold">Run #{{ run.pk }} • {{ run.project.name }}</div>
+                                        <div class="text-muted small">
+                                            {{ run.started_at|default:run.created_at }}{% if run.requested_by %} • by {{ run.requested_by.username }}{% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                                <a class="text-decoration-none small text-primary" href="{% url 'project_detail' slug=run.project.slug %}">Open project</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted mb-0">No recent pipeline runs.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-lg-4 d-flex flex-column gap-4">
+            <div class="card-contrast bg-white p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h2 class="h6 mb-0 text-uppercase text-muted">At a glance</h2>
+                        <div class="fw-semibold">Pipeline health</div>
+                    </div>
+                    <i class="bi bi-heart-pulse text-success fs-4"></i>
+                </div>
+                    <div class="d-flex flex-column gap-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="text-muted small">Queued runs</span>
+                            <span class="badge-soft bg-secondary-subtle text-secondary">0</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="text-muted small">Active runs</span>
+                            <span class="badge-soft bg-primary-subtle text-primary">{{ metrics.runs_active }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="text-muted small">Failures (24h)</span>
+                            <span class="badge-soft bg-danger-subtle text-danger">{{ metrics.runs_failed_24h }}</span>
+                        </div>
+                    </div>
+                </div>
+
+            <div class="card-contrast bg-white p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h2 class="h6 mb-0 text-uppercase text-muted">Shortcuts</h2>
+                        <div class="fw-semibold">Go faster</div>
+                    </div>
+                    <i class="bi bi-lightning-charge text-warning fs-4"></i>
+                </div>
+                <div class="d-flex flex-column gap-2">
+                    <a class="text-decoration-none d-flex justify-content-between align-items-center" href="{% url 'project_list' %}">
+                        <span>All projects</span>
+                        <i class="bi bi-arrow-right-short"></i>
+                    </a>
+                    <a class="text-decoration-none d-flex justify-content-between align-items-center" href="{% url 'script_list' %}">
+                        <span>Script library</span>
+                        <i class="bi bi-arrow-right-short"></i>
+                    </a>
+                    <a class="text-decoration-none d-flex justify-content-between align-items-center" href="{% url 'tag_list' %}">
+                        <span>Tags</span>
+                        <i class="bi bi-arrow-right-short"></i>
+                    </a>
+                    <a class="text-decoration-none d-flex justify-content-between align-items-center" href="{% url 'dashboard' %}">
+                        <span>Pipeline history</span>
+                        <i class="bi bi-arrow-right-short"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock content %}

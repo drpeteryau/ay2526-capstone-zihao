@@ -1,0 +1,141 @@
+---
+- name: Lab-specific setup - docker_lab_submission_01
+  hosts: all
+  become: yes
+  gather_facts: no
+
+  vars:
+    labs_root_dir: /srv/labs
+    lab_name: docker_lab_submission_01
+
+    lab_root_dir: "{{ labs_root_dir }}/{{ lab_name }}"
+    lab_central_dir: "{{ lab_root_dir }}/central"
+    lab_central_template_dir: "{{ lab_central_dir }}/template"
+    lab_students_dir: "{{ lab_root_dir }}/students"
+    lab_results_dir: "{{ lab_root_dir }}/results"
+    lab_results_submission_dir: "{{ lab_results_dir }}/submission_01"
+
+  tasks:
+    #################################################################
+    # Lab group for student write access
+    #################################################################
+    - name: Ensure lab_students group exists
+      ansible.builtin.group:
+        name: lab_students
+        state: present
+
+    - name: Ensure ubuntu user is in lab_students group
+      ansible.builtin.user:
+        name: ubuntu
+        groups: lab_students
+        append: yes
+
+    #################################################################
+    # Lab-specific directory structure
+    #################################################################
+    - name: Create lab root directory
+      ansible.builtin.file:
+        path: "{{ lab_root_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create central directory
+      ansible.builtin.file:
+        path: "{{ lab_central_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create central template directory
+      ansible.builtin.file:
+        path: "{{ lab_central_template_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create students root directory (group-writable by lab_students)
+      ansible.builtin.file:
+        path: "{{ lab_students_dir }}"
+        state: directory
+        owner: root
+        group: lab_students
+        mode: "0775"
+
+    - name: Create results directories
+      ansible.builtin.file:
+        path: "{{ lab_results_submission_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+        recurse: yes
+
+    - name: Create example template student directory
+      ansible.builtin.file:
+        path: "{{ lab_students_dir }}/_template/submission_01"
+        state: directory
+        owner: ubuntu
+        group: lab_students
+        mode: "0755"
+        recurse: yes
+
+    #################################################################
+    # Lab template files (for this specific scenario)
+    #################################################################
+    - name: Drop template app.py for students
+      ansible.builtin.copy:
+        dest: "{{ lab_central_template_dir }}/app.py"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Template app for docker_lab_submission_01
+          # This script prints a lab-specific message using STUDENT_ID.
+          import os
+
+          student_id = os.environ.get("STUDENT_ID", "unknown_student")
+          lab_id = "docker_lab_01"
+
+          print(f"Hello from {student_id} - {lab_id}")
+
+    - name: Drop README for central directory
+      ansible.builtin.copy:
+        dest: "{{ lab_central_dir }}/README.txt"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {{ lab_name }} central directory.
+          Use the 'template' folder as a source for starter files
+          (e.g., app.py and Dockerfile.example) that can be copied
+          into each student's submission directory.
+
+    - name: Drop README for students directory
+      ansible.builtin.copy:
+        dest: "{{ lab_students_dir }}/README.txt"
+        owner: root
+        group: lab_students
+        mode: "0644"
+        content: |
+          Root path for student workspaces for {{ lab_name }}.
+          Each student should have a directory like:
+            {{ lab_students_dir }}/<student_id>/submission_01/
+          containing at least:
+            - Dockerfile
+            - app.py
+
+    - name: Drop README for results directory
+      ansible.builtin.copy:
+        dest: "{{ lab_results_submission_dir }}/README.txt"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          Grading results for {{ lab_name }}, submission_01.
+          Each student will have a JSON file:
+            {{ lab_results_submission_dir }}/<student_id>.json
+          containing build/run status and output.

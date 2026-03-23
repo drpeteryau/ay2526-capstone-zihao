@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+
+{% block title %}Tags | ARES{% endblock title %}
+
+{% block extra_css %}
+<style>
+    .page-hero {
+        background: linear-gradient(120deg, #0d6efd 0%, #7b9dff 55%, #b5c7ff 100%);
+        border-radius: 1.25rem;
+        padding: 1.75rem;
+        box-shadow: 0 25px 60px rgba(13, 110, 253, 0.25);
+    }
+
+    .page-hero,
+    .page-hero h1,
+    .page-hero p,
+    .page-hero .text-white-50 {
+        color: #f8fbff !important;
+        text-shadow: 0 2px 6px rgba(7, 17, 43, 0.35);
+    }
+
+    .filter-card,
+    .table-card {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+        border-radius: 1rem;
+    }
+
+    .filter-card .form-control {
+        background: #f9fbff;
+        border-color: #dde3f0;
+    }
+
+    .tag-pill {
+        border-radius: 999px;
+        font-weight: 600;
+        padding: 0.45rem 0.65rem;
+    }
+
+    .badge-soft {
+        padding: 0.35rem 0.55rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    .table-card .table-responsive {
+        padding: 0 1.5rem 1.25rem;
+    }
+
+    .empty-state {
+        border: 1px dashed rgba(0, 0, 0, 0.15);
+        border-radius: 1rem;
+        padding: 2.5rem 1rem;
+        background: rgba(255, 255, 255, 0.7);
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<section class="d-flex flex-column gap-4">
+    <div class="page-hero text-white d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+        <div>
+            <div class="d-flex align-items-center gap-2 text-white-50 small fw-semibold text-uppercase mb-2">
+                <i class="bi bi-tags"></i>
+                Script Labels
+            </div>
+            <h1 class="display-6 mb-1">Tags</h1>
+            <p class="mb-0 text-white-50">Organise scripts with reusable labels and keep infrastructure tidy.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3">
+            <span class="badge-soft bg-white text-primary d-inline-flex align-items-center gap-2 px-3 py-2">
+                <i class="bi bi-collection"></i>
+                <span>{{ total_count }} total</span>
+            </span>
+            <span class="badge-soft bg-white text-primary d-inline-flex align-items-center gap-2 px-3 py-2">
+                <i class="bi bi-eye-fill"></i>
+                <span>Showing {{ tags|length }}</span>
+            </span>
+            <button class="btn btn-light text-primary fw-semibold d-flex align-items-center gap-2" type="button" data-bs-toggle="modal" data-bs-target="#createTagModal">
+                <i class="bi bi-plus-lg"></i>
+                Create Tag
+            </button>
+        </div>
+    </div>
+
+    <div class="filter-card bg-white p-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <div class="fw-semibold">Search tags</div>
+                <div class="text-muted small">Find labels quickly and jump to edit or delete.</div>
+            </div>
+            {% if query %}
+                <span class="badge bg-primary-subtle text-primary d-flex align-items-center gap-2 px-3 py-2">
+                    <i class="bi bi-funnel"></i>
+                    Filter applied
+                </span>
+            {% endif %}
+        </div>
+        <form method="get" action="{% url 'tag_list' %}" role="search">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-lg-8">
+                    <label class="form-label fw-semibold" for="tagSearch">Search</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+                        <input
+                            type="search"
+                            name="q"
+                            id="tagSearch"
+                            class="form-control border-start-0"
+                            placeholder="Search tags…"
+                            value="{{ query }}"
+                            aria-label="Search tags"
+                        >
+                    </div>
+                </div>
+                <div class="col-12 col-lg-4 d-flex gap-2">
+                    {% if query %}
+                        <a class="btn btn-outline-secondary w-50" href="{% url 'tag_list' %}">Clear</a>
+                    {% endif %}
+                    <button class="btn btn-primary flex-grow-1 d-flex align-items-center justify-content-center gap-2" type="submit">
+                        <i class="bi bi-search"></i>
+                        Search
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-card bg-white">
+        <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+            <div>
+                <div class="fw-semibold">Tags</div>
+                {% if query %}
+                    <div class="text-muted small">Showing {{ tags|length }} of {{ total_count }} result{{ total_count|pluralize }} for “{{ query }}”.</div>
+                {% else %}
+                    <div class="text-muted small">Total tags: {{ total_count }}</div>
+                {% endif %}
+            </div>
+            <button class="btn btn-outline-primary d-flex align-items-center gap-2" type="button" data-bs-toggle="modal" data-bs-target="#createTagModal">
+                <i class="bi bi-plus-lg"></i>
+                Create
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 30%;">Tag</th>
+                        <th scope="col">Description</th>
+                        <th scope="col" class="text-nowrap">Created</th>
+                        <th scope="col" class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tag in tags %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="tag-pill text-white d-inline-flex align-items-center gap-2" style="background-color: {{ tag.color }};">
+                                        {{ tag.name }}
+                                    </span>
+                                    <span class="fw-semibold">{{ tag.name }}</span>
+                                </div>
+                            </td>
+                            <td class="text-muted">
+                                {{ tag.description|default:"—"|truncatechars:80 }}
+                            </td>
+                            <td class="text-muted">
+                                {{ tag.created_at|date:"M j, Y" }}
+                            </td>
+                            <td class="text-end">
+                                <div class="btn-group" role="group">
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editTagModal"
+                                        data-action="{% url 'tag_update' tag.pk %}"
+                                        data-name="{{ tag.name }}"
+                                        data-color="{{ tag.color }}"
+                                        data-description="{{ tag.description|default_if_none:''|escapejs }}"
+                                    >
+                                        Edit
+                                    </button>
+                                    {% if can_delete_tags %}
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#deleteTagModal"
+                                            data-action="{% url 'tag_delete' tag.pk %}"
+                                            data-name="{{ tag.name }}"
+                                        >
+                                            Delete
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center">
+                                <div class="empty-state">
+                                    <div class="fw-semibold mb-1">No tags yet</div>
+                                    {% if query %}
+                                        <div class="text-muted mb-3">No tags match your search. Try a different keyword.</div>
+                                    {% else %}
+                                        <div class="text-muted mb-3">Create labels to organise your scripts.</div>
+                                    {% endif %}
+                                    <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="button" data-bs-toggle="modal" data-bs-target="#createTagModal">
+                                        <i class="bi bi-plus-lg"></i>
+                                        Create Tag
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if is_paginated %}
+            <div class="px-4 py-3 border-top">
+                <nav aria-label="Tag pagination">
+                    <ul class="pagination justify-content-end mb-0">
+                        <li class="page-item{% if not page_obj.has_previous %} disabled{% endif %}">
+                            {% if page_obj.has_previous %}
+                                <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+                            {% else %}
+                                <span class="page-link">Previous</span>
+                            {% endif %}
+                        </li>
+                        {% for number in paginator.page_range %}
+                            <li class="page-item{% if number == page_obj.number %} active{% endif %}">
+                                {% if number == page_obj.number %}
+                                    <span class="page-link">{{ number }}</span>
+                                {% else %}
+                                    <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ number }}">{{ number }}</a>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                        <li class="page-item{% if not page_obj.has_next %} disabled{% endif %}">
+                            {% if page_obj.has_next %}
+                                <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+                            {% else %}
+                                <span class="page-link">Next</span>
+                            {% endif %}
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Create Modal -->
+<div class="modal fade" id="createTagModal" tabindex="-1" aria-labelledby="createTagModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="createTagModalLabel">Create Tag</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'tag_create' %}" novalidate>
+                {% csrf_token %}
+                <div class="modal-body">
+                    {% if create_form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in create_form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="createTagName">Tag Name</label>
+                            <input
+                                type="text"
+                                class="form-control{% if create_form.name.errors %} is-invalid{% endif %}"
+                                id="createTagName"
+                                name="name"
+                                maxlength="50"
+                                value="{{ create_form.name.value|default:'' }}"
+                                required
+                            >
+                            {% if create_form.name.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ create_form.name.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="createTagColor">Colour</label>
+                            <input
+                                type="color"
+                                class="form-control form-control-color{% if create_form.color.errors %} is-invalid{% endif %}"
+                                id="createTagColor"
+                                name="color"
+                                value="{{ create_form.color.value|default:'#0d6efd' }}"
+                                title="Choose tag colour"
+                            >
+                            {% if create_form.color.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ create_form.color.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="createTagDescription">Description</label>
+                            <textarea
+                                class="form-control{% if create_form.description.errors %} is-invalid{% endif %}"
+                                id="createTagDescription"
+                                name="description"
+                                rows="3"
+                                placeholder="Add a short description (optional)"
+                            >{{ create_form.description.value|default:'' }}</textarea>
+                            {% if create_form.description.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ create_form.description.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Tag</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editTagModal" tabindex="-1" aria-labelledby="editTagModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="editTagModalLabel">Edit Tag</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="editTagForm" action="{{ edit_action }}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    {% if edit_form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in edit_form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="editTagName">Tag Name</label>
+                            <input
+                                type="text"
+                                class="form-control{% if edit_form.name.errors %} is-invalid{% endif %}"
+                                id="editTagName"
+                                name="name"
+                                maxlength="50"
+                                value="{{ edit_form.name.value|default:'' }}"
+                                required
+                            >
+                            {% if edit_form.name.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ edit_form.name.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="editTagColor">Colour</label>
+                            <input
+                                type="color"
+                                class="form-control form-control-color{% if edit_form.color.errors %} is-invalid{% endif %}"
+                                id="editTagColor"
+                                name="color"
+                                value="{{ edit_form.color.value|default:'#0d6efd' }}"
+                                title="Choose tag colour"
+                            >
+                            {% if edit_form.color.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ edit_form.color.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="editTagDescription">Description</label>
+                            <textarea
+                                class="form-control{% if edit_form.description.errors %} is-invalid{% endif %}"
+                                id="editTagDescription"
+                                name="description"
+                                rows="3"
+                                placeholder="Add a short description (optional)"
+                            >{{ edit_form.description.value|default:'' }}</textarea>
+                            {% if edit_form.description.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ edit_form.description.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteTagModal" tabindex="-1" aria-labelledby="deleteTagModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="deleteTagModalLabel">Delete Tag</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="deleteTagForm" action="{{ delete_action }}" data-server-errors="{% if open_modal == 'delete' %}1{% endif %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="mb-3">
+                        Deleting a tag removes it from all scripts. This action cannot be undone.
+                    </p>
+                    <p class="fw-semibold" data-delete-instructions>
+                        {% if delete_target %}
+                            Type "{{ delete_target.name }}" to confirm deletion.
+                        {% else %}
+                            Type the tag name to confirm deletion.
+                        {% endif %}
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ delete_form.confirm_text.id_for_label }}">Confirmation</label>
+                        {{ delete_form.confirm_text }}
+                        {% if delete_form.confirm_text.help_text %}
+                            <div class="form-text">{{ delete_form.confirm_text.help_text }}</div>
+                        {% endif %}
+                        {% if delete_form.confirm_text.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ delete_form.confirm_text.errors|join:" " }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete Tag</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modalName = "{{ open_modal|default:'' }}";
+    const modalMap = {create: "createTagModal", edit: "editTagModal", delete: "deleteTagModal"};
+
+    if (modalName && modalMap[modalName]) {
+        const target = document.getElementById(modalMap[modalName]);
+        if (target) {
+            const modal = new bootstrap.Modal(target);
+            modal.show();
+        }
+    }
+
+    const editModalEl = document.getElementById("editTagModal");
+    if (editModalEl) {
+        editModalEl.addEventListener("show.bs.modal", function (event) {
+            const trigger = event.relatedTarget;
+            if (!trigger) {
+                return;
+            }
+            const form = document.getElementById("editTagForm");
+            if (!form) {
+                return;
+            }
+            const nameInput = form.querySelector('[name="name"]');
+            const colorInput = form.querySelector('[name="color"]');
+            const descriptionInput = form.querySelector('[name="description"]');
+            form.setAttribute("action", trigger.getAttribute("data-action"));
+            if (nameInput) {
+                nameInput.value = trigger.getAttribute("data-name") || "";
+            }
+            if (colorInput) {
+                colorInput.value = trigger.getAttribute("data-color") || "#0d6efd";
+            }
+            if (descriptionInput) {
+                descriptionInput.value = trigger.getAttribute("data-description") || "";
+            }
+            const title = editModalEl.querySelector(".modal-title");
+            if (title) {
+                title.textContent = `Edit Tag: ${trigger.getAttribute("data-name")}`;
+            }
+        });
+    }
+
+    const deleteModalEl = document.getElementById("deleteTagModal");
+    if (deleteModalEl) {
+        deleteModalEl.addEventListener("show.bs.modal", function (event) {
+            const trigger = event.relatedTarget;
+            if (!trigger) {
+                return;
+            }
+            const form = document.getElementById("deleteTagForm");
+            if (!form) {
+                return;
+            }
+            form.setAttribute("action", trigger.getAttribute("data-action"));
+            const confirmInput = form.querySelector('[name="confirm_text"]');
+            const expected = trigger.getAttribute("data-name") || "";
+            if (confirmInput && form.dataset.serverErrors !== "1") {
+                confirmInput.value = "";
+            }
+            if (confirmInput) {
+                confirmInput.setAttribute("placeholder", expected ? `Type "${expected}" to confirm` : "Type the tag name to confirm");
+            }
+            const instructions = deleteModalEl.querySelector("[data-delete-instructions]");
+            if (instructions) {
+                instructions.textContent = expected ? `Type "${expected}" to confirm deletion.` : "Type the tag name to confirm deletion.";
+            }
+            form.dataset.serverErrors = "";
+        });
+    }
+});
+</script>
+{% endblock extra_js %}

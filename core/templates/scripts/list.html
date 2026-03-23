@@ -1,0 +1,539 @@
+{% extends "base.html" %}
+
+{% block title %}Scripts | ARES{% endblock title %}
+
+{% block extra_css %}
+<style>
+    .page-hero {
+        background: linear-gradient(120deg, #0d6efd 0%, #7b9dff 55%, #b5c7ff 100%);
+        border-radius: 1.25rem;
+        padding: 1.75rem;
+        box-shadow: 0 25px 60px rgba(13, 110, 253, 0.25);
+    }
+
+    .page-hero,
+    .page-hero h1,
+    .page-hero p,
+    .page-hero .text-white-50,
+    .page-hero .text-white-75 {
+        color: #f8fbff !important;
+        text-shadow: 0 2px 6px rgba(7, 17, 43, 0.35);
+    }
+
+    .filter-card,
+    .table-card {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+        border-radius: 1rem;
+    }
+
+    .filter-chip,
+    .filter-chip-light {
+        background: #ffffff;
+        color: #0d6efd;
+        border: 1px solid rgba(13, 110, 253, 0.2);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        font-weight: 600;
+    }
+
+    .filter-card .form-control,
+    .filter-card .form-select {
+        background: #f9fbff;
+        border-color: #dde3f0;
+    }
+
+    .tag-scroll {
+        background: #f9fbff;
+        border: 1px solid #dde3f0;
+        border-radius: 0.75rem;
+        padding: 0.75rem;
+        max-height: 180px;
+        overflow-y: auto;
+    }
+
+    .tag-scroll .btn {
+        border-color: #d1dcf0;
+        color: #0d3b78;
+        background: white;
+    }
+
+    .tag-scroll .btn:hover {
+        background: #eef3ff;
+    }
+
+    .tag-scroll .btn-check:checked + .btn {
+        background: #0d6efd;
+        color: #fff;
+        border-color: #0d6efd;
+        box-shadow: 0 8px 25px rgba(13, 110, 253, 0.25);
+    }
+
+    .badge-soft {
+        padding: 0.35rem 0.55rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    .badge-soft-ansible {
+        background: rgba(13, 110, 253, 0.12);
+        color: #0a58ca;
+    }
+
+    .badge-soft-terraform {
+        background: rgba(25, 135, 84, 0.12);
+        color: #198754;
+    }
+
+    .badge-soft-other {
+        background: rgba(108, 117, 125, 0.15);
+        color: #495057;
+    }
+
+    .table-hover tbody tr:hover {
+        background: rgba(13, 110, 253, 0.04);
+    }
+
+    .tag-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 6px;
+    }
+
+    .empty-state {
+        border: 1px dashed rgba(0, 0, 0, 0.15);
+        border-radius: 1rem;
+        padding: 2.5rem 1rem;
+        background: rgba(255, 255, 255, 0.7);
+    }
+
+    .selected-tags {
+        gap: 0.5rem;
+    }
+
+    .selected-tags .badge {
+        font-weight: 600;
+        padding: 0.5rem 0.7rem;
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<section class="d-flex flex-column gap-4">
+    <div class="page-hero text-white d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+        <div>
+            <div class="d-flex align-items-center gap-2 text-white-50 small fw-semibold text-uppercase mb-2">
+                <i class="bi bi-lightning-charge-fill"></i>
+                Automate & Deploy
+            </div>
+            <h1 class="display-6 mb-1">Infrastructure Scripts</h1>
+            <p class="mb-0 text-white-50">Upload, tag, and organize Ansible and Terraform assets in one place.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-2 filter-chip shadow-sm">
+                <i class="bi bi-collection"></i>
+                <span>{{ total_count }} total</span>
+            </div>
+            <button class="btn btn-light text-primary fw-semibold d-flex align-items-center gap-2" type="button" data-bs-toggle="modal" data-bs-target="#uploadScriptModal">
+                <i class="bi bi-cloud-upload"></i>
+                Upload Script
+            </button>
+        </div>
+    </div>
+
+    <div class="filter-card bg-white p-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <div class="fw-semibold">Filters</div>
+                <div class="text-muted small">Refine by type, tags, or keywords.</div>
+            </div>
+            {% if query or selected_type or selected_tags %}
+                <span class="badge bg-primary-subtle text-primary d-flex align-items-center gap-2 px-3 py-2">
+                    <i class="bi bi-funnel"></i>
+                    Active filters applied
+                </span>
+            {% endif %}
+        </div>
+        <form method="get" action="{% url 'script_list' %}">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-lg-6">
+                    <label class="form-label fw-semibold" for="scriptSearch">Search</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+                        <input
+                            type="search"
+                            id="scriptSearch"
+                            name="q"
+                            class="form-control border-start-0"
+                            placeholder="Search by name or description"
+                            value="{{ query }}"
+                        >
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label class="form-label fw-semibold" for="scriptType">Type</label>
+                    <select class="form-select" id="scriptType" name="type">
+                        <option value="">All types</option>
+                        <option value="ansible" {% if selected_type == 'ansible' %}selected{% endif %}>Ansible</option>
+                        <option value="terraform" {% if selected_type == 'terraform' %}selected{% endif %}>Terraform</option>
+                        <option value="other" {% if selected_type == 'other' %}selected{% endif %}>Other</option>
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+                    <button class="btn btn-primary flex-grow-1 d-flex align-items-center justify-content-center gap-2" type="submit">
+                        <i class="bi bi-funnel"></i>
+                        Apply
+                    </button>
+                    <a class="btn btn-outline-secondary" href="{% url 'script_list' %}">Clear</a>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <label class="form-label fw-semibold d-flex align-items-center justify-content-between" for="scriptTagsFilter">
+                    <span>Tags</span>
+                    <small class="text-muted">Choose multiple</small>
+                </label>
+                <div class="tag-scroll d-flex flex-wrap gap-2">
+                    {% for tag in available_tags %}
+                        <input
+                            type="checkbox"
+                            class="btn-check"
+                            name="tag"
+                            value="{{ tag.id }}"
+                            id="tag-{{ tag.id }}"
+                            {% if tag.id in selected_tags %}checked{% endif %}
+                        >
+                        <label class="btn btn-sm rounded-pill" for="tag-{{ tag.id }}">
+                            <span class="tag-dot" style="background-color: {{ tag.color }};"></span>
+                            {{ tag.name }}
+                        </label>
+                    {% empty %}
+                        <span class="text-muted">No tags available</span>
+                    {% endfor %}
+                </div>
+                <div class="form-text">Selections are combined with other filters.</div>
+            </div>
+        </form>
+        {% if selected_tags %}
+            <div class="d-flex align-items-center mt-3 selected-tags flex-wrap">
+                <span class="text-muted small me-1">Selected tags:</span>
+                {% for tag in available_tags %}
+                    {% if tag.id in selected_tags %}
+                        <span class="badge bg-primary-subtle text-primary d-inline-flex align-items-center gap-2">
+                            <span class="tag-dot" style="background-color: {{ tag.color }};"></span>
+                            {{ tag.name }}
+                        </span>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="table-card bg-white">
+        <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom">
+            <div>
+                <div class="fw-semibold">Scripts</div>
+                <div class="text-muted small">Showing {{ scripts|length }} of {{ total_count }}{% if query or selected_type or selected_tags %} with current filters{% endif %}.</div>
+            </div>
+            <button class="btn btn-outline-primary d-flex align-items-center gap-2" type="button" data-bs-toggle="modal" data-bs-target="#uploadScriptModal">
+                <i class="bi bi-plus-lg"></i>
+                Upload
+            </button>
+        </div>
+        <div class="table-responsive px-4 pb-4">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 24%;">File</th>
+                        <th scope="col" class="text-nowrap">Type</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Tags</th>
+                        <th scope="col" class="text-nowrap">Uploaded By</th>
+                        <th scope="col" class="text-nowrap">Uploaded</th>
+                        <th scope="col" class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for script in scripts %}
+                        <tr>
+                            <td class="fw-semibold">
+                                {% if script.file %}
+                                    <a href="{{ script.file.url }}" class="text-decoration-none text-primary d-inline-flex align-items-center gap-2" download>
+                                        <i class="bi bi-file-earmark-arrow-down"></i>
+                                        {{ script.filename }}
+                                    </a>
+                                {% else %}
+                                    <span class="d-inline-flex align-items-center gap-2 text-dark">
+                                        <i class="bi bi-file-earmark"></i>
+                                        {{ script.filename }}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if script.script_type == 'ansible' %}
+                                    <span class="badge-soft badge-soft-ansible d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-gear"></i> Ansible
+                                    </span>
+                                {% elif script.script_type == 'terraform' %}
+                                    <span class="badge-soft badge-soft-terraform d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-hdd-network"></i> Terraform
+                                    </span>
+                                {% else %}
+                                    <span class="badge-soft badge-soft-other d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-grid"></i> Other
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted">
+                                {{ script.description|default:"—"|truncatechars:80 }}
+                            </td>
+                            <td>
+                                {% with tag_list=script.tags.all %}
+                                    {% if tag_list %}
+                                        <div class="d-flex flex-wrap gap-2">
+                                            {% for tag in tag_list %}
+                                                <span class="badge rounded-pill text-white d-inline-flex align-items-center gap-2" style="background-color: {{ tag.color }};">
+                                                    <span class="tag-dot" style="background-color: #fff;"></span>
+                                                    {{ tag.name }}
+                                                </span>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                {% endwith %}
+                            </td>
+                            <td class="text-muted">
+                                {{ script.uploaded_by.get_full_name|default:script.uploaded_by.username }}
+                            </td>
+                            <td class="text-muted">
+                                {{ script.uploaded_at|date:"M j, Y H:i" }}
+                            </td>
+                            <td class="text-end">
+                                {% if request.user.is_staff or script.uploaded_by_id == request.user.id %}
+                                    <div class="btn-group">
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-outline-danger d-flex align-items-center gap-1"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#deleteScriptModal"
+                                            data-action="{% url 'script_delete' script.pk %}"
+                                            data-name="{{ script.filename }}"
+                                        >
+                                            <i class="bi bi-trash"></i>
+                                            Delete
+                                        </button>
+                                    </div>
+                                {% else %}
+                                    <span class="text-muted small">No actions</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center">
+                                <div class="empty-state">
+                                    <div class="fw-semibold mb-1">No scripts yet</div>
+                                    {% if query %}
+                                        <div class="text-muted mb-3">No scripts match your search. Try a different keyword.</div>
+                                    {% else %}
+                                        <div class="text-muted mb-3">Upload your first Ansible or Terraform script to get started.</div>
+                                    {% endif %}
+                                    <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="button" data-bs-toggle="modal" data-bs-target="#uploadScriptModal">
+                                        <i class="bi bi-cloud-upload"></i>
+                                        Upload Script
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if is_paginated %}
+            <div class="px-4 py-3 border-top">
+                <nav aria-label="Script pagination">
+                    <ul class="pagination justify-content-end mb-0">
+                        <li class="page-item{% if not page_obj.has_previous %} disabled{% endif %}">
+                            {% if page_obj.has_previous %}
+                                <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+                            {% else %}
+                                <span class="page-link">Previous</span>
+                            {% endif %}
+                        </li>
+                        {% for number in paginator.page_range %}
+                            <li class="page-item{% if number == page_obj.number %} active{% endif %}">
+                                {% if number == page_obj.number %}
+                                    <span class="page-link">{{ number }}</span>
+                                {% else %}
+                                    <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ number }}">{{ number }}</a>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                        <li class="page-item{% if not page_obj.has_next %} disabled{% endif %}">
+                            {% if page_obj.has_next %}
+                                <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+                            {% else %}
+                                <span class="page-link">Next</span>
+                            {% endif %}
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadScriptModal" tabindex="-1" aria-labelledby="uploadScriptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="uploadScriptModalLabel">Upload Script</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'script_upload' %}" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+                <div class="modal-body">
+                    {% if upload_form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in upload_form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label" for="{{ upload_form.files.id_for_label }}">Script Files</label>
+                            {{ upload_form.files }}
+                            {% if upload_form.files.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ upload_form.files.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                            <div class="form-text">
+                                Accepted formats: .yml, .yaml, .json, .tf, .tfvars (you can select multiple)
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="{{ upload_form.tags.id_for_label }}">Tags</label>
+                            {{ upload_form.tags }}
+                            {% if upload_form.tags.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ upload_form.tags.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                            <div class="form-text">
+                                Hold Command (⌘) or Control to select multiple tags.
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="{{ upload_form.description.id_for_label }}">Description</label>
+                            {{ upload_form.description }}
+                            {% if upload_form.description.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ upload_form.description.errors|join:" " }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Upload</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteScriptModal" tabindex="-1" aria-labelledby="deleteScriptModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="deleteScriptModalLabel">Delete Script</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="deleteScriptForm" action="" data-server-errors="{% if open_modal == 'delete' %}1{% endif %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="mb-3">
+                        Deleting a script removes it permanently. This action cannot be undone.
+                    </p>
+                    <p class="fw-semibold" data-delete-script-instructions>
+                        {% if delete_target %}
+                            Type "{{ delete_target.filename }}" to confirm deletion.
+                        {% else %}
+                            Type the file name to confirm deletion.
+                        {% endif %}
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ delete_form.confirm_text.id_for_label }}">Confirmation</label>
+                        {{ delete_form.confirm_text }}
+                        {% if delete_form.confirm_text.help_text %}
+                            <div class="form-text">{{ delete_form.confirm_text.help_text }}</div>
+                        {% endif %}
+                        {% if delete_form.confirm_text.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ delete_form.confirm_text.errors|join:" " }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete Script</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modalName = "{{ open_modal|default:'' }}";
+    const modalMap = {upload: "uploadScriptModal", delete: "deleteScriptModal"};
+
+    if (modalName && modalMap[modalName]) {
+        const target = document.getElementById(modalMap[modalName]);
+        if (target) {
+            const modal = new bootstrap.Modal(target);
+            modal.show();
+        }
+    }
+
+    const deleteModalEl = document.getElementById("deleteScriptModal");
+    if (deleteModalEl) {
+        deleteModalEl.addEventListener("show.bs.modal", function (event) {
+            const trigger = event.relatedTarget;
+            if (!trigger) {
+                return;
+            }
+            const form = document.getElementById("deleteScriptForm");
+            if (!form) {
+                return;
+            }
+            form.setAttribute("action", trigger.getAttribute("data-action"));
+            const confirmInput = form.querySelector('[name="confirm_text"]');
+            const expected = trigger.getAttribute("data-name") || "";
+            if (confirmInput && form.dataset.serverErrors !== "1") {
+                confirmInput.value = "";
+            }
+            if (confirmInput) {
+                confirmInput.setAttribute("placeholder", expected ? `Type "${expected}" to confirm` : "Type the file name to confirm");
+            }
+            const instructions = deleteModalEl.querySelector("[data-delete-script-instructions]");
+            if (instructions) {
+                instructions.textContent = expected ? `Type "${expected}" to confirm deletion.` : "Type the file name to confirm deletion.";
+            }
+            form.dataset.serverErrors = "";
+        });
+    }
+});
+</script>
+{% endblock extra_js %}

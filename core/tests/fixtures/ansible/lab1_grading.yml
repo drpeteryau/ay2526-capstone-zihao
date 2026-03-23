@@ -1,0 +1,149 @@
+---
+- name: Grade docker_lab_submission_01 submissions
+  hosts: all
+  become: yes
+  gather_facts: yes   # needed for ansible_date_time
+
+  vars:
+    labs_root_dir: /srv/labs
+    lab_name: docker_lab_submission_01
+
+    lab_root_dir: "{{ labs_root_dir }}/{{ lab_name }}"
+    students_root_dir: "{{ lab_root_dir }}/students"
+    results_root_dir: "{{ lab_root_dir }}/results/submission_01"
+    lab_id: "{{ lab_name }}"
+
+  tasks:
+    - name: Ensure results directory exists
+      ansible.builtin.file:
+        path: "{{ results_root_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Find immediate student directories under students_root_dir
+    - name: Find student directories
+      ansible.builtin.find:
+        paths: "{{ students_root_dir }}"
+        file_type: directory
+        recurse: no      # only /students/student_001, /students/_template, etc.
+      register: student_dirs
+
+    - name: Show discovered student directories (debug)
+      ansible.builtin.debug:
+        var: student_dirs.files | map(attribute='path') | list
+
+    - name: Warn if no students were found
+      ansible.builtin.debug:
+        msg: "No student directories found under {{ students_root_dir }}."
+      when: student_dirs.matched | default(0) == 0
+
+    #################################################################
+    # Build Docker images per student
+    #################################################################
+    - name: Build Docker image for each student
+      ansible.builtin.shell: |
+        set -e
+        student_id="$(basename '{{ student.path }}')"
+        cd "{{ student.path }}/submission_01"
+        docker build -t "lab1_${student_id}" .
+      args:
+        executable: /bin/bash
+      loop: "{{ student_dirs.files }}"
+      loop_control:
+        loop_var: student
+        label: "{{ student.path }}"
+      register: build_results
+      failed_when: false
+      when:
+        - student_dirs.matched | default(0) > 0
+        - student.path | basename != "_template"
+
+    #################################################################
+    # Run Docker containers per student
+    #################################################################
+    - name: Run Docker container for each student
+      ansible.builtin.shell: |
+        set -e
+        student_id="$(basename '{{ student.path }}')"
+        cd "{{ student.path }}/submission_01"
+        docker run --rm "lab1_${student_id}"
+      args:
+        executable: /bin/bash
+      loop: "{{ student_dirs.files }}"
+      loop_control:
+        loop_var: student
+        label: "{{ student.path }}"
+      register: run_results
+      failed_when: false
+      when:
+        - student_dirs.matched | default(0) > 0
+        - student.path | basename != "_template"
+
+    #################################################################
+    # Write grading JSON per student
+    #################################################################
+    - name: Write grading result JSON per student
+      ansible.builtin.copy:
+        dest: "{{ results_root_dir }}/{{ student_id }}.json"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {
+            "student_id": "{{ student_id }}",
+            "lab_id": "{{ lab_id }}",
+            "build_ok": {{ build_ok | lower }},
+            "run_ok": {{ run_ok | lower }},
+            "matched_expected_output": {{ matched_expected_output | lower }},
+            "raw_output": {{ raw_output | to_json }},
+            "exit_code": {{ exit_code }},
+            "timestamp": "{{ ansible_date_time.iso8601 }}"
+          }
+      loop: "{{ student_dirs.files }}"
+      loop_control:
+        loop_var: student
+        label: "{{ student.path }}"
+        index_var: idx
+      vars:
+        student_id: "{{ student.path | basename }}"
+        build_ok: "{{ (build_results.results[idx].rc | default(1)) == 0 }}"
+        run_ok: "{{ (run_results.results[idx].rc | default(1)) == 0 }}"
+        raw_output: "{{ run_results.results[idx].stdout | default('') }}"
+        exit_code: "{{ run_results.results[idx].rc | default(-1) }}"
+        expected_phrase: "Hello from {{ student_id }} - docker_lab_01"
+        matched_expected_output: "{{ expected_phrase in (raw_output | default('')) }}"
+      when:
+        - student_dirs.matched | default(0) > 0
+        - student.path | basename != "_template"
+
+    #################################################################
+    # Print grading result to screen
+    #################################################################
+    - name: Display grading summary on screen
+      ansible.builtin.debug:
+        msg:
+          student_id: "{{ student_id }}"
+          lab_id: "{{ lab_id }}"
+          build_ok: "{{ build_ok }}"
+          run_ok: "{{ run_ok }}"
+          matched_expected_output: "{{ matched_expected_output }}"
+          exit_code: "{{ exit_code }}"
+          raw_output: "{{ raw_output }}"
+      loop: "{{ student_dirs.files }}"
+      loop_control:
+        loop_var: student
+        label: "{{ student.path }}"
+        index_var: idx
+      vars:
+        student_id: "{{ student.path | basename }}"
+        build_ok: "{{ (build_results.results[idx].rc | default(1)) == 0 }}"
+        run_ok: "{{ (run_results.results[idx].rc | default(1)) == 0 }}"
+        raw_output: "{{ run_results.results[idx].stdout | default('') }}"
+        exit_code: "{{ run_results.results[idx].rc | default(-1) }}"
+        expected_phrase: "Hello from {{ student_id }} - docker_lab_01"
+        matched_expected_output: "{{ expected_phrase in (raw_output | default('')) }}"
+      when:
+        - student_dirs.matched | default(0) > 0
+        - student.path | basename != "_template"

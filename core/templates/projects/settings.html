@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} • Settings • ARES{% endblock title %}
+
+{% block extra_css %}
+<style>
+    .page-hero {
+        background: linear-gradient(120deg, #0d6efd 0%, #7b9dff 55%, #b5c7ff 100%);
+        border-radius: 1.25rem;
+        padding: 1.75rem;
+        box-shadow: 0 25px 60px rgba(13, 110, 253, 0.25);
+    }
+
+    .page-hero,
+    .page-hero h1,
+    .page-hero p,
+    .page-hero .text-white-50 {
+        color: #f8fbff !important;
+        text-shadow: 0 2px 6px rgba(7, 17, 43, 0.35);
+    }
+
+    .card-contrast {
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        border-radius: 1rem;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+    }
+
+    .list-group-modern .list-group-item {
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        border-radius: 0.85rem;
+        margin-bottom: 0.65rem;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    }
+
+    .badge-soft {
+        padding: 0.35rem 0.55rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    .card-contrast .form-control,
+    .card-contrast .form-check-input {
+        background: #f9fbff;
+        border-color: #dde3f0;
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<section class="d-flex flex-column gap-4">
+    <div class="page-hero text-white d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+        <div>
+            <a class="text-decoration-none small text-white fw-semibold" href="{% url 'project_detail' slug=project.slug %}">&larr; Back to project</a>
+            <h1 class="display-6 mb-1">Project settings</h1>
+            <p class="mb-2 text-white-50">{{ project.name }} • Owned by {{ project.owner.username }}</p>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge-soft bg-white text-primary">Visibility: {% if project.allow_all_viewers %}All users{% else %}Restricted{% endif %}</span>
+                <span class="badge-soft bg-white text-primary">{{ shares|length }} shared</span>
+            </div>
+        </div>
+        <div class="card-contrast bg-white text-dark p-3 w-100 w-lg-50">
+            <div class="fw-semibold mb-1">Quick info</div>
+            <div class="text-muted small">Manage who can view or collaborate on this project.</div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card-contrast bg-white p-4 h-100">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-3 p-2">
+                        <i class="bi bi-shield-lock"></i>
+                    </span>
+                    <h2 class="h5 mb-0">Visibility</h2>
+                </div>
+                <form method="post" class="d-flex flex-column gap-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update-visibility">
+                    <div class="form-check">
+                        {{ visibility_form.allow_all_viewers }}
+                        <label class="form-check-label" for="{{ visibility_form.allow_all_viewers.id_for_label }}">
+                            {{ visibility_form.allow_all_viewers.label }}
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        {{ visibility_form.notify_on_run }}
+                        <label class="form-check-label" for="{{ visibility_form.notify_on_run.id_for_label }}">
+                            {{ visibility_form.notify_on_run.label }}
+                        </label>
+                        <div class="text-muted small">Sends updates to users with run access and the project owner.</div>
+                    </div>
+                    {% if visibility_form.allow_all_viewers.errors %}
+                        <div class="text-danger small">{{ visibility_form.allow_all_viewers.errors.0 }}</div>
+                    {% endif %}
+                    {% if visibility_form.notify_on_run.errors %}
+                        <div class="text-danger small">{{ visibility_form.notify_on_run.errors.0 }}</div>
+                    {% endif %}
+                    <div class="d-grid d-md-inline">
+                        <button type="submit" class="btn btn-primary btn-sm">Save visibility</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card-contrast bg-white p-4 h-100 d-flex flex-column gap-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="h5 mb-0">Shared users</h2>
+                        <div class="text-muted small">People with access to this project.</div>
+                    </div>
+                    <span class="badge-soft bg-primary-subtle text-primary">{{ shares|length }} total</span>
+                </div>
+                <div>
+                    {% if shares %}
+                        <div class="list-group list-group-modern mb-3">
+                            {% for share in shares %}
+                                <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <div>
+                                        <div class="fw-semibold">{{ share.user.username }}</div>
+                                        <div class="text-muted small">Added {{ share.created_at|date:"M d, Y H:i" }}</div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <form method="post" action="{% url 'project_settings' slug=project.slug %}" class="d-flex align-items-center gap-2">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="toggle-share-run">
+                                            <input type="hidden" name="share_id" value="{{ share.id }}">
+                                            <label class="form-label small mb-0" for="shareRun{{ share.id }}">Access</label>
+                                            <select class="form-select form-select-sm" id="shareRun{{ share.id }}" name="can_run">
+                                                <option value="read" {% if not share.can_run %}selected{% endif %}>Read only</option>
+                                                <option value="run" {% if share.can_run %}selected{% endif %}>Read + run</option>
+                                            </select>
+                                            <button type="submit" class="btn btn-outline-primary btn-sm">Update</button>
+                                        </form>
+                                        <form method="post" action="{% url 'project_settings' slug=project.slug %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="remove-share">
+                                            <input type="hidden" name="share_id" value="{{ share.id }}">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted mb-3">No additional users have access.</p>
+                    {% endif %}
+                </div>
+                <div class="border-top pt-3 mt-auto">
+                    <h3 class="h6">Grant access</h3>
+                    <form method="post" action="{% url 'project_settings' slug=project.slug %}" class="row g-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add-share">
+                        <div class="col-12">
+                            <label class="form-label" for="{{ share_form.username.id_for_label }}">Username</label>
+                            {{ share_form.username }}
+                            {% if share_form.username.errors %}
+                                <div class="text-danger small mt-1">{{ share_form.username.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-12 d-grid">
+                            <button type="submit" class="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2">
+                                <i class="bi bi-person-plus"></i>
+                                Add user
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock content %}
